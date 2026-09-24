@@ -1,0 +1,83 @@
+namespace DotnetTuiToolkit;
+
+/// <summary>
+/// Entry point of the toolkit. Owns an <see cref="ITerminal"/> and renders <see cref="IRenderable"/>
+/// components into it, either as one-shot output or as a live region.
+/// </summary>
+public sealed class TuiConsole
+{
+    private readonly ITerminal _terminal;
+    private readonly TuiOptions _options;
+
+    /// <summary>
+    /// Initializes a new instance bound to the given terminal.
+    /// </summary>
+    /// <param name="terminal">Terminal to render into.</param>
+    /// <param name="options">Rendering options; <see langword="null"/> uses defaults.</param>
+    public TuiConsole(ITerminal terminal, TuiOptions? options = null)
+    {
+        _terminal = terminal ?? throw new ArgumentNullException(nameof(terminal));
+        _options = options ?? new TuiOptions();
+    }
+
+    /// <summary>
+    /// Gets the options this console was created with.
+    /// </summary>
+    public TuiOptions Options => _options;
+
+    /// <summary>
+    /// Gets the terminal this console renders into.
+    /// </summary>
+    public ITerminal Terminal => _terminal;
+
+    /// <summary>
+    /// Creates a console bound to the current process's standard output.
+    /// </summary>
+    /// <param name="options">Rendering options; <see langword="null"/> uses defaults.</param>
+    /// <returns>A console ready to render.</returns>
+    public static TuiConsole Create(TuiOptions? options = null)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>
+    /// Renders a component once at the current cursor position, followed by a line break.
+    /// </summary>
+    /// <param name="renderable">Component to render.</param>
+    public void Write(IRenderable renderable)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>
+    /// Writes a line of plain or styled text.
+    /// </summary>
+    /// <param name="text">Text to write.</param>
+    /// <param name="style">Style to apply; <see langword="null"/> uses <see cref="TuiOptions.DefaultStyle"/>.</param>
+    public void WriteLine(string text, Style? style = null)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>
+    /// Starts a live region that redraws <paramref name="initial"/> in place until disposed.
+    /// </summary>
+    /// <param name="initial">Content shown until the first <see cref="ILiveDisplay.Update"/>.</param>
+    /// <param name="cancellationToken">Token that stops the live region.</param>
+    /// <returns>Handle used to push updates and stop the region.</returns>
+    public Task<ILiveDisplay> LiveAsync(IRenderable initial, CancellationToken cancellationToken = default)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>
+    /// Renders a component to a string without touching the terminal. Useful for tests and logging.
+    /// </summary>
+    /// <param name="renderable">Component to render.</param>
+    /// <param name="width">Width in columns; <see langword="null"/> uses the terminal width.</param>
+    /// <returns>Rendered text with ANSI sequences according to <see cref="TuiOptions.ColorMode"/>.</returns>
+    public string RenderToString(IRenderable renderable, int? width = null)
+    {
+        throw new NotImplementedException();
+    }
+}
