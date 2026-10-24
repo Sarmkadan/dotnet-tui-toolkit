@@ -39,6 +39,9 @@ public sealed class SystemTerminal : ITerminal
     public bool IsInteractive => !Console.IsOutputRedirected && !Console.IsInputRedirected;
 
     /// <inheritdoc />
+    public int CursorRow => ReadCursorTop();
+
+    /// <inheritdoc />
     public void Write(IEnumerable<Segment> segments)
     {
         ArgumentNullException.ThrowIfNull(segments);
@@ -138,6 +141,19 @@ public sealed class SystemTerminal : ITerminal
         catch (PlatformNotSupportedException)
         {
             return fallback;
+        }
+    }
+
+    private static int ReadCursorTop()
+    {
+        try
+        {
+            return Console.CursorTop;
+        }
+        catch (Exception ex) when (ex is IOException or PlatformNotSupportedException)
+        {
+            // Redirected output has no cursor; callers only rely on this value for interactive terminals.
+            return 0;
         }
     }
 

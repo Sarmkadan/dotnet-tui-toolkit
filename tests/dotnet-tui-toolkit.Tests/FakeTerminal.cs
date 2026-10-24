@@ -26,12 +26,25 @@ public sealed class FakeTerminal : ITerminal
     public bool SupportsAnsi { get; set; }
 
     /// <inheritdoc />
-    public bool IsInteractive => false;
+    public bool IsInteractive { get; set; }
+
+    /// <inheritdoc />
+    public int CursorRow { get; set; }
 
     /// <summary>
     /// Gets every segment written through <see cref="Write"/>, in order.
     /// </summary>
     public List<Segment> Segments { get; } = [];
+
+    /// <summary>
+    /// Gets every position passed to <see cref="SetCursorPosition"/>, in order.
+    /// </summary>
+    public List<(int Column, int Row)> CursorPositions { get; } = [];
+
+    /// <summary>
+    /// Gets every visibility value passed to <see cref="SetCursorVisible"/>, in order.
+    /// </summary>
+    public List<bool> CursorVisibility { get; } = [];
 
     /// <inheritdoc />
     public void Write(IEnumerable<Segment> segments) => Segments.AddRange(segments);
@@ -39,12 +52,12 @@ public sealed class FakeTerminal : ITerminal
     /// <inheritdoc />
     public void SetCursorPosition(int column, int row)
     {
+        CursorPositions.Add((column, row));
+        CursorRow = row;
     }
 
     /// <inheritdoc />
-    public void SetCursorVisible(bool visible)
-    {
-    }
+    public void SetCursorVisible(bool visible) => CursorVisibility.Add(visible);
 
     /// <inheritdoc />
     public void Clear()

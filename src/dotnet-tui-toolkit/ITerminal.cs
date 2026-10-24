@@ -27,6 +27,11 @@ public interface ITerminal
     bool IsInteractive { get; }
 
     /// <summary>
+    /// Gets the zero-based row the cursor is currently on. Only meaningful when <see cref="IsInteractive"/> is <see langword="true"/>.
+    /// </summary>
+    int CursorRow { get; }
+
+    /// <summary>
     /// Writes styled segments to the terminal at the current cursor position.
     /// </summary>
     /// <param name="segments">Segments to write.</param>

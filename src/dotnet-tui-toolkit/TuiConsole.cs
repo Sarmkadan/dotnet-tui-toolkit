@@ -104,9 +104,23 @@ public sealed class TuiConsole
     /// <param name="initial">Content shown until the first <see cref="ILiveDisplay.Update"/>.</param>
     /// <param name="cancellationToken">Token that stops the live region.</param>
     /// <returns>Handle used to push updates and stop the region.</returns>
-    public Task<ILiveDisplay> LiveAsync(IRenderable initial, CancellationToken cancellationToken = default)
+    public async Task<ILiveDisplay> LiveAsync(IRenderable initial, CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(initial);
+
+        var live = new LiveDisplay(_terminal, _options, initial, cancellationToken);
+
+        try
+        {
+            await live.RefreshAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await live.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
+        return live;
     }
 
     /// <summary>

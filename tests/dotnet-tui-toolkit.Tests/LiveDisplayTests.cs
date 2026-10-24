@@ -1,0 +1,118 @@
+using DotnetTuiToolkit;
+
+namespace DotnetTuiToolkit.Tests;
+
+public sealed class LiveDisplayTests
+{
+    private const int Width = 10;
+
+    [Fact]
+    public async Task LiveAsync_NonInteractive_WritesInitialFrame()
+    {
+        var terminal = new FakeTerminal { IsInteractive = false };
+        var console = new TuiConsole(terminal, FastOptions());
+
+        await using var live = await console.LiveAsync(new Frame("first"));
+
+        Assert.Equal("first\n", Text(terminal));
+    }
+
+    [Fact]
+    public async Task UpdateThenRefreshAsync_WritesNewFrame()
+    {
+        var terminal = new FakeTerminal { IsInteractive = false };
+        var console = new TuiConsole(terminal, FastOptions());
+        var live = await console.LiveAsync(new Frame("first"));
+
+        live.Update(new Frame("second"));
+        await live.RefreshAsync();
+
+        Assert.Equal("first\nsecond\n", Text(terminal));
+        await live.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task StopAsync_RestoresCursorVisibility()
+    {
+        var terminal = new FakeTerminal { IsInteractive = true };
+        var console = new TuiConsole(terminal, FastOptions());
+        var live = await console.LiveAsync(new Frame("first"));
+
+        Assert.Equal([false], terminal.CursorVisibility);
+
+        await live.StopAsync();
+
+        Assert.Equal([false, true], terminal.CursorVisibility);
+    }
+
+    [Fact]
+    public async Task DisposeAsync_CalledTwice_DoesNotThrowAndRestoresCursorOnce()
+    {
+        var terminal = new FakeTerminal { IsInteractive = true };
+        var console = new TuiConsole(terminal, FastOptions());
+        var live = await console.LiveAsync(new Frame("first"));
+
+        await live.DisposeAsync();
+        await live.DisposeAsync();
+
+        Assert.Equal([false, true], terminal.CursorVisibility);
+    }
+
+    [Fact]
+    public async Task NonInteractive_NeverCallsSetCursorPosition()
+    {
+        var terminal = new FakeTerminal { IsInteractive = false };
+        var console = new TuiConsole(terminal, FastOptions());
+        var live = await console.LiveAsync(new Frame("first"));
+
+        live.Update(new Frame("second"));
+        await live.RefreshAsync();
+        await live.DisposeAsync();
+
+        Assert.Empty(terminal.CursorPositions);
+    }
+
+    [Fact]
+    public async Task Interactive_RedrawsFromStartRow_AndBlanksShrunkRows()
+    {
+        var terminal = new FakeTerminal { IsInteractive = true, CursorRow = 3 };
+        var console = new TuiConsole(terminal, FastOptions());
+        var live = await console.LiveAsync(new Frame("alpha", "beta"));
+
+        live.Update(new Frame("c"));
+        await live.RefreshAsync();
+        await live.StopAsync();
+
+        // The shrink parks the cursor on the row just below the one-line frame.
+        Assert.Contains((0, 4), terminal.CursorPositions);
+        Assert.All(terminal.CursorPositions, position => Assert.Contains(position, new[] { (0, 3), (0, 4) }));
+        Assert.Contains("c" + new string(' ', Width - 1), Text(terminal));
+        Assert.Contains(terminal.Segments, segment => segment.Text == new string(' ', Width));
+    }
+
+    private static TuiOptions FastOptions() => new()
+    {
+        RefreshRate = TimeSpan.FromMilliseconds(10),
+        FixedWidth = Width,
+    };
+
+    private static string Text(FakeTerminal terminal) => string.Concat(terminal.Segments.Select(s => s.Text));
+
+    private sealed class Frame(params string[] lines) : IRenderable
+    {
+        public Measurement Measure(int maxWidth) => new(0, maxWidth);
+
+        public IEnumerable<Segment> Render(int width)
+        {
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (i > 0)
+                {
+                    yield return Segment.LineBreak;
+                }
+
+                yield return new Segment(lines[i]);
+            }
+        }
+    }
+}
