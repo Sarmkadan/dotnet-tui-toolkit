@@ -16,22 +16,13 @@ public sealed class TuiConsole
     /// <param name="options">Rendering options; <see langword="null"/> uses defaults.</param>
     /// <exception cref="ArgumentNullException"><paramref name="terminal"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <see cref="TuiOptions.RefreshRate"/> is zero or negative, or <see cref="TuiOptions.FixedWidth"/> is set to a value of zero or less.
+    /// The options fail <see cref="TuiOptions.Validate"/>; see that method for the individual rules.
     /// </exception>
     public TuiConsole(ITerminal terminal, TuiOptions? options = null)
     {
         _terminal = terminal ?? throw new ArgumentNullException(nameof(terminal));
         _options = options ?? new TuiOptions();
-
-        if (_options.RefreshRate <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(options), _options.RefreshRate, "RefreshRate must be greater than zero.");
-        }
-
-        if (_options.FixedWidth is <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(options), _options.FixedWidth, "FixedWidth must be greater than zero when set.");
-        }
+        _options.Validate();
     }
 
     /// <summary>

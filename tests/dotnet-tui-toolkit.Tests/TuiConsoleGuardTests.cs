@@ -21,7 +21,7 @@ public sealed class TuiConsoleGuardTests
 
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() => new TuiConsole(new FakeTerminal(), options));
 
-        Assert.Equal("options", ex.ParamName);
+        Assert.Equal("RefreshRate", ex.ParamName);
     }
 
     [Theory]
@@ -33,7 +33,7 @@ public sealed class TuiConsoleGuardTests
 
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() => new TuiConsole(new FakeTerminal(), options));
 
-        Assert.Equal("options", ex.ParamName);
+        Assert.Equal("FixedWidth", ex.ParamName);
     }
 
     [Fact]
