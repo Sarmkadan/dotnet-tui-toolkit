@@ -48,7 +48,20 @@ public sealed class TuiConsole
     /// <param name="renderable">Component to render.</param>
     public void Write(IRenderable renderable)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(renderable);
+
+        var width = _options.FixedWidth ?? _terminal.Width;
+        var segments = new List<Segment>();
+
+        foreach (var segment in renderable.Render(width))
+        {
+            segments.Add(segment.IsLineBreak
+                ? segment
+                : new Segment(segment.Text, _options.DefaultStyle.Combine(segment.Style ?? Style.Plain)));
+        }
+
+        segments.Add(Segment.LineBreak);
+        _terminal.Write(segments);
     }
 
     /// <summary>
@@ -58,7 +71,24 @@ public sealed class TuiConsole
     /// <param name="style">Style to apply; <see langword="null"/> uses <see cref="TuiOptions.DefaultStyle"/>.</param>
     public void WriteLine(string text, Style? style = null)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(text);
+
+        var effectiveStyle = style ?? _options.DefaultStyle;
+        var lines = text.Split(["\r\n", "\n"], StringSplitOptions.None);
+        var segments = new List<Segment>(lines.Length * 2);
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (i > 0)
+            {
+                segments.Add(Segment.LineBreak);
+            }
+
+            segments.Add(new Segment(lines[i], effectiveStyle));
+        }
+
+        segments.Add(Segment.LineBreak);
+        _terminal.Write(segments);
     }
 
     /// <summary>
