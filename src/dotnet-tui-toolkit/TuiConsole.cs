@@ -35,11 +35,23 @@ public sealed class TuiConsole
     /// <summary>
     /// Creates a console bound to the current process's standard output.
     /// </summary>
+    /// <remarks>
+    /// <see cref="ColorMode.Auto"/> is resolved against the terminal: <see cref="ColorMode.Standard"/> when it
+    /// supports ANSI sequences, <see cref="ColorMode.None"/> otherwise. The caller's options are not modified.
+    /// </remarks>
     /// <param name="options">Rendering options; <see langword="null"/> uses defaults.</param>
     /// <returns>A console ready to render.</returns>
     public static TuiConsole Create(TuiOptions? options = null)
     {
-        throw new NotImplementedException();
+        var terminal = new SystemTerminal();
+        var effective = (options ?? new TuiOptions()).Clone();
+
+        if (effective.ColorMode == ColorMode.Auto)
+        {
+            effective.ColorMode = terminal.SupportsAnsi ? ColorMode.Standard : ColorMode.None;
+        }
+
+        return new TuiConsole(terminal, effective);
     }
 
     /// <summary>

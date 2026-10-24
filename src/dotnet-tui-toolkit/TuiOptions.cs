@@ -36,6 +36,20 @@ public sealed class TuiOptions
     /// Gets or sets whether the cursor is hidden while a live display is active.
     /// </summary>
     public bool HideCursorDuringLive { get; set; } = true;
+
+    /// <summary>
+    /// Creates a copy with the same property values, so the copy can be adjusted without affecting this instance.
+    /// </summary>
+    /// <returns>A new options instance.</returns>
+    internal TuiOptions Clone() => new()
+    {
+        ColorMode = ColorMode,
+        UseUnicode = UseUnicode,
+        RefreshRate = RefreshRate,
+        FixedWidth = FixedWidth,
+        DefaultStyle = DefaultStyle,
+        HideCursorDuringLive = HideCursorDuringLive,
+    };
 }
 
 /// <summary>
