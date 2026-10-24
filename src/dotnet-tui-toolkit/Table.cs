@@ -267,7 +267,7 @@ public sealed class Table : IRenderable
         };
     }
 
-    private static string Flatten(string text) => text.ReplaceLineEndings(" ");
+    private static string Flatten(string text) => TextSanitizer.SingleLine(text);
 
     private sealed record Glyphs(
         string TopLeft,

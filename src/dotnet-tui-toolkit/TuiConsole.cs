@@ -108,7 +108,7 @@ public sealed class TuiConsole
         }
 
         var effectiveStyle = style ?? _options.DefaultStyle;
-        var lines = text.Split(["\r\n", "\n"], StringSplitOptions.None);
+        var lines = TextSanitizer.Sanitize(text).Split('\n');
         var segments = new List<Segment>(lines.Length * 2);
 
         for (var i = 0; i < lines.Length; i++)

@@ -73,7 +73,7 @@ public sealed class Rule : IRenderable
         }
 
         // The title may use everything except two line characters on each side, which keeps the rule readable.
-        var title = FitTitle(Title!, width - LineRunWidth * 2);
+        var title = FitTitle(TextSanitizer.SingleLine(Title!), width - LineRunWidth * 2);
         var titleSegment = new Segment(new string(' ', TitlePadding) + title + new string(' ', TitlePadding), TitleStyle);
         var remaining = width - titleSegment.Text.Length;
 

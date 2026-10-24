@@ -123,8 +123,12 @@ public sealed class ColumnsTests
 
         public List<int> RenderedWidths { get; } = [];
 
-        public Measurement Measure(int maxWidth) =>
-            new(Math.Min(Minimum, maxWidth), Math.Min(_lines.Max(line => line.Length), maxWidth));
+        public Measurement Measure(int maxWidth)
+        {
+            var min = Math.Min(Minimum, maxWidth);
+
+            return new(min, Math.Max(min, Math.Min(_lines.Max(line => line.Length), maxWidth)));
+        }
 
         public IEnumerable<Segment> Render(int width)
         {

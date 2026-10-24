@@ -85,14 +85,14 @@ public sealed class TuiConsoleGuardTests
     }
 
     [Fact]
-    public void WriteLine_Accepts_NewlineCarriageReturnAndTab()
+    public void WriteLine_ExpandsTabs_AndNormalizesCarriageReturn()
     {
         var terminal = new FakeTerminal();
         var console = new TuiConsole(terminal);
 
         console.WriteLine("a\tb\r\nc\nd");
 
-        Assert.Equal("a\tb\nc\nd\n", terminal.Output);
+        Assert.Equal("a    b\nc\nd\n", terminal.Output);
     }
 
     [Fact]

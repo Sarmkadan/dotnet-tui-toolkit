@@ -106,7 +106,7 @@ public sealed class Panel : IRenderable
 
     private List<Segment> TopBorder(int interior)
     {
-        var label = Title is null ? string.Empty : $" {Title} ";
+        var label = Title is null ? string.Empty : $" {TextSanitizer.SingleLine(Title)} ";
         if (label.Length > interior)
         {
             label = label[..interior];

@@ -78,7 +78,7 @@ public sealed class Spinner : IRenderable
             yield break;
         }
 
-        var tail = HasMessage ? " " + Message : string.Empty;
+        var tail = HasMessage ? " " + CleanMessage : string.Empty;
         var fitted = tail.Length > remaining
             ? tail[..remaining]
             : tail + new string(' ', remaining - tail.Length);
@@ -86,7 +86,9 @@ public sealed class Spinner : IRenderable
         yield return new Segment(fitted);
     }
 
-    private bool HasMessage => !string.IsNullOrEmpty(Message);
+    private string CleanMessage => TextSanitizer.SingleLine(Message ?? string.Empty);
+
+    private bool HasMessage => CleanMessage.Length > 0;
 
     private string CurrentFrame
     {
@@ -99,7 +101,7 @@ public sealed class Spinner : IRenderable
 
     private int FrameWidth => Frames.Frames.Max(frame => frame.Length);
 
-    private int MessageWidth => HasMessage ? 1 + Message!.Length : 0;
+    private int MessageWidth => HasMessage ? 1 + CleanMessage.Length : 0;
 }
 
 /// <summary>

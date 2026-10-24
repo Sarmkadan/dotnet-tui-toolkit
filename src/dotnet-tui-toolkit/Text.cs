@@ -16,12 +16,12 @@ public sealed class Text : IRenderable
     {
         ArgumentNullException.ThrowIfNull(content);
 
-        Content = content;
+        Content = TextSanitizer.Sanitize(content);
         Style = style;
     }
 
     /// <summary>
-    /// Gets the text to display.
+    /// Gets the text to display, with tabs replaced by spaces and other control characters removed.
     /// </summary>
     public string Content { get; }
 
