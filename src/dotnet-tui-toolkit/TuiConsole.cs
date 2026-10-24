@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace DotnetTuiToolkit;
 
 /// <summary>
@@ -78,6 +80,30 @@ public sealed class TuiConsole
     /// <returns>Rendered text with ANSI sequences according to <see cref="TuiOptions.ColorMode"/>.</returns>
     public string RenderToString(IRenderable renderable, int? width = null)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(renderable);
+
+        var effectiveWidth = width ?? _options.FixedWidth ?? _terminal.Width;
+        var emitColor = _options.ColorMode != ColorMode.None;
+        var builder = new StringBuilder();
+
+        foreach (var segment in renderable.Render(effectiveWidth))
+        {
+            if (segment.IsLineBreak)
+            {
+                builder.Append(Environment.NewLine);
+            }
+            else if (emitColor)
+            {
+                // Auto is treated as Standard here: no terminal probing, the 16 standard colors are always used.
+                var style = _options.DefaultStyle.Combine(segment.Style ?? Style.Plain);
+                builder.Append(AnsiWriter.Wrap(segment.Text, style));
+            }
+            else
+            {
+                builder.Append(segment.Text);
+            }
+        }
+
+        return builder.ToString();
     }
 }
