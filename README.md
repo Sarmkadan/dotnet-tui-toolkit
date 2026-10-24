@@ -11,7 +11,7 @@ Rich interactive terminal UI framework for .NET - tables, progress, trees, layou
 - Styles with 16 / 256 / true-color output and automatic capability detection
 - ASCII fallback when Unicode box-drawing is unavailable
 - `ITerminal` abstraction so every widget can be rendered and asserted in tests without a TTY
-- Zero dependencies beyond the BCL, targets `net8.0`
+- No third-party dependencies (Microsoft.Extensions.* only), targets `net8.0`
 
 ## Quick start
 
