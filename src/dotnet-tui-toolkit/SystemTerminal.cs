@@ -1,0 +1,229 @@
+using System.Text;
+
+namespace DotnetTuiToolkit;
+
+/// <summary>
+/// <see cref="ITerminal"/> backed by the process's <see cref="System.Console"/>.
+/// This is the only type in the library that touches <see cref="System.Console"/> directly.
+/// </summary>
+public sealed class SystemTerminal : ITerminal
+{
+    private const int FallbackWidth = 80;
+    private const int FallbackHeight = 24;
+    private static readonly TimeSpan ResizePollInterval = TimeSpan.FromMilliseconds(500);
+    private static readonly string[] AnsiHostVariables = ["WT_SESSION", "COLORTERM", "ANSICON"];
+
+    private readonly object _resizeLock = new();
+    private EventHandler<TerminalResizedEventArgs>? _resized;
+    private PeriodicTimer? _resizeTimer;
+    private CancellationTokenSource? _resizeCts;
+    private int _lastWidth;
+    private int _lastHeight;
+
+    /// <summary>
+    /// Initializes a new instance that reads from and writes to the process's standard streams.
+    /// </summary>
+    public SystemTerminal()
+    {
+        SupportsAnsi = DetectAnsiSupport();
+    }
+
+    /// <inheritdoc />
+    public int Width => ReadWindowSize(() => Console.WindowWidth, FallbackWidth);
+
+    /// <inheritdoc />
+    public int Height => ReadWindowSize(() => Console.WindowHeight, FallbackHeight);
+
+    /// <inheritdoc />
+    public bool SupportsAnsi { get; }
+
+    /// <inheritdoc />
+    public bool IsInteractive => !Console.IsOutputRedirected && !Console.IsInputRedirected;
+
+    /// <inheritdoc />
+    public void Write(IEnumerable<Segment> segments)
+    {
+        ArgumentNullException.ThrowIfNull(segments);
+
+        var builder = new StringBuilder();
+
+        foreach (var segment in segments)
+        {
+            if (segment.IsLineBreak)
+            {
+                builder.Append(Environment.NewLine);
+            }
+            else if (SupportsAnsi && segment.Style is { } style)
+            {
+                builder.Append(AnsiWriter.Wrap(segment.Text, style));
+            }
+            else
+            {
+                builder.Append(segment.Text);
+            }
+        }
+
+        Console.Out.Write(builder.ToString());
+    }
+
+    /// <inheritdoc />
+    public void SetCursorPosition(int column, int row) =>
+        IgnoreWhenRedirected(() => Console.SetCursorPosition(column, row));
+
+    /// <inheritdoc />
+    public void SetCursorVisible(bool visible) =>
+        IgnoreWhenRedirected(() => Console.CursorVisible = visible);
+
+    /// <inheritdoc />
+    public void Clear() => IgnoreWhenRedirected(Console.Clear);
+
+    /// <inheritdoc />
+    public Task<ConsoleKeyInfo> ReadKeyAsync(CancellationToken cancellationToken = default) =>
+        Task.Run(() => Console.ReadKey(intercept: true), cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Size changes are detected by polling <see cref="Width"/> and <see cref="Height"/> every 500 ms.
+    /// Polling starts with the first subscriber and stops when the last one unsubscribes.
+    /// </remarks>
+    public event EventHandler<TerminalResizedEventArgs>? Resized
+    {
+        add
+        {
+            lock (_resizeLock)
+            {
+                _resized += value;
+
+                if (_resizeTimer is null)
+                {
+                    StartResizePolling();
+                }
+            }
+        }
+
+        remove
+        {
+            lock (_resizeLock)
+            {
+                _resized -= value;
+
+                if (_resized is null)
+                {
+                    StopResizePolling();
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Decides whether the current console is expected to understand ANSI escape sequences.
+    /// </summary>
+    /// <returns>
+    /// <see langword="true"/> when output is not redirected and either <c>TERM</c> is set to something other
+    /// than <c>dumb</c>, a known ANSI-capable host variable is set, or the OS is Windows 10 or later.
+    /// </returns>
+    internal static bool DetectAnsiSupport()
+    {
+        if (Console.IsOutputRedirected)
+        {
+            return false;
+        }
+
+        var term = Environment.GetEnvironmentVariable("TERM");
+        if (!string.IsNullOrEmpty(term) && term != "dumb")
+        {
+            return true;
+        }
+
+        if (AnsiHostVariables.Any(name => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name))))
+        {
+            return true;
+        }
+
+        return OperatingSystem.IsWindowsVersionAtLeast(10);
+    }
+
+    private static int ReadWindowSize(Func<int> read, int fallback)
+    {
+        try
+        {
+            var size = read();
+            return size > 0 ? size : fallback;
+        }
+        catch (IOException)
+        {
+            return fallback;
+        }
+        catch (PlatformNotSupportedException)
+        {
+            return fallback;
+        }
+    }
+
+    private static void IgnoreWhenRedirected(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex) when (ex is IOException or PlatformNotSupportedException && Console.IsOutputRedirected)
+        {
+            // Cursor and screen control have no meaning when output goes to a file or pipe.
+        }
+    }
+
+    private void StartResizePolling()
+    {
+        _lastWidth = Width;
+        _lastHeight = Height;
+        _resizeCts = new CancellationTokenSource();
+        _resizeTimer = new PeriodicTimer(ResizePollInterval);
+
+        _ = PollResizeAsync(_resizeTimer, _resizeCts.Token);
+    }
+
+    private void StopResizePolling()
+    {
+        _resizeCts?.Cancel();
+        _resizeCts?.Dispose();
+        _resizeTimer?.Dispose();
+        _resizeCts = null;
+        _resizeTimer = null;
+    }
+
+    private async Task PollResizeAsync(PeriodicTimer timer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            {
+                RaiseIfResized();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Polling was stopped by the last unsubscribe.
+        }
+    }
+
+    private void RaiseIfResized()
+    {
+        var width = Width;
+        var height = Height;
+        EventHandler<TerminalResizedEventArgs>? handler;
+
+        lock (_resizeLock)
+        {
+            if (width == _lastWidth && height == _lastHeight)
+            {
+                return;
+            }
+
+            _lastWidth = width;
+            _lastHeight = height;
+            handler = _resized;
+        }
+
+        handler?.Invoke(this, new TerminalResizedEventArgs(width, height));
+    }
+}

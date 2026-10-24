@@ -21,4 +21,8 @@
     <None Include="../../README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="DotnetTuiToolkit.Tests" />
+  </ItemGroup>
+
 </Project>
