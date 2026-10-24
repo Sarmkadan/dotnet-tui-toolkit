@@ -23,7 +23,7 @@ public sealed class FakeTerminal : ITerminal
     public int Height { get; }
 
     /// <inheritdoc />
-    public bool SupportsAnsi => false;
+    public bool SupportsAnsi { get; set; }
 
     /// <inheritdoc />
     public bool IsInteractive => false;

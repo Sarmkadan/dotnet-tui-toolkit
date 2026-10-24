@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace DotnetTuiToolkit;
 
 /// <summary>
@@ -46,10 +44,7 @@ public sealed class TuiConsole
         var terminal = new SystemTerminal();
         var effective = (options ?? new TuiOptions()).Clone();
 
-        if (effective.ColorMode == ColorMode.Auto)
-        {
-            effective.ColorMode = terminal.SupportsAnsi ? ColorMode.Standard : ColorMode.None;
-        }
+        effective.ColorMode = AnsiWriter.Resolve(effective.ColorMode, terminal);
 
         return new TuiConsole(terminal, effective);
     }
@@ -125,27 +120,16 @@ public sealed class TuiConsole
         ArgumentNullException.ThrowIfNull(renderable);
 
         var effectiveWidth = width ?? _options.FixedWidth ?? _terminal.Width;
-        var emitColor = _options.ColorMode != ColorMode.None;
-        var builder = new StringBuilder();
+        var segments = new List<Segment>();
 
         foreach (var segment in renderable.Render(effectiveWidth))
         {
-            if (segment.IsLineBreak)
-            {
-                builder.Append(Environment.NewLine);
-            }
-            else if (emitColor)
-            {
-                // Auto is treated as Standard here: no terminal probing, the 16 standard colors are always used.
-                var style = _options.DefaultStyle.Combine(segment.Style ?? Style.Plain);
-                builder.Append(AnsiWriter.Wrap(segment.Text, style));
-            }
-            else
-            {
-                builder.Append(segment.Text);
-            }
+            segments.Add(segment.IsLineBreak
+                ? segment
+                : new Segment(segment.Text, _options.DefaultStyle.Combine(segment.Style ?? Style.Plain)));
         }
 
-        return builder.ToString();
+        // Auto is not probed here: AnsiWriter emits the 16 standard colors for it, same as Standard.
+        return AnsiWriter.Render(segments, _options.ColorMode, Environment.NewLine);
     }
 }

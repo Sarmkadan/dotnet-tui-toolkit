@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace DotnetTuiToolkit;
 
 /// <summary>
@@ -45,25 +43,8 @@ public sealed class SystemTerminal : ITerminal
     {
         ArgumentNullException.ThrowIfNull(segments);
 
-        var builder = new StringBuilder();
-
-        foreach (var segment in segments)
-        {
-            if (segment.IsLineBreak)
-            {
-                builder.Append(Environment.NewLine);
-            }
-            else if (SupportsAnsi && segment.Style is { } style)
-            {
-                builder.Append(AnsiWriter.Wrap(segment.Text, style));
-            }
-            else
-            {
-                builder.Append(segment.Text);
-            }
-        }
-
-        Console.Out.Write(builder.ToString());
+        var mode = SupportsAnsi ? ColorMode.Standard : ColorMode.None;
+        Console.Out.Write(AnsiWriter.Render(segments, mode, Environment.NewLine));
     }
 
     /// <inheritdoc />
