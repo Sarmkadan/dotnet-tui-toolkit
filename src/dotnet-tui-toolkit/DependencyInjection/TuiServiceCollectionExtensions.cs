@@ -35,9 +35,15 @@ public static class TuiServiceCollectionExtensions
         }
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TuiOptions>, TuiOptionsValidator>());
-        services.TryAddSingleton(static provider => new TuiConsole(
-            provider.GetRequiredService<ITerminal>(),
-            provider.GetRequiredService<IOptions<TuiOptions>>().Value));
+        services.TryAddSingleton(static provider =>
+        {
+            var terminal = provider.GetRequiredService<ITerminal>();
+            var options = provider.GetRequiredService<IOptions<TuiOptions>>().Value.Clone();
+
+            options.ColorMode = AnsiWriter.Resolve(options.ColorMode, terminal);
+
+            return new TuiConsole(terminal, options);
+        });
 
         return services;
     }

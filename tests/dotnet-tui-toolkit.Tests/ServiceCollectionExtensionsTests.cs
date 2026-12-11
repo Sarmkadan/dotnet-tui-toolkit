@@ -64,7 +64,64 @@ public sealed class ServiceCollectionExtensionsTests
 
         var console = provider.GetRequiredService<TuiConsole>();
 
-        Assert.Same(options, console.Options);
+        Assert.Equal(options.ColorMode, console.Options.ColorMode);
+        Assert.Equal(options.UseUnicode, console.Options.UseUnicode);
+        Assert.Equal(options.RefreshRate, console.Options.RefreshRate);
+        Assert.Equal(options.FixedWidth, console.Options.FixedWidth);
+        Assert.Equal(options.HideCursorDuringLive, console.Options.HideCursorDuringLive);
+    }
+
+    [Fact]
+    public void AddTuiConsole_ResolvesAuto_ToNone_WhenTerminalHasNoAnsi()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<ITerminal>(new FakeTerminal { SupportsAnsi = false });
+
+        using var provider = services.AddTuiConsole().BuildServiceProvider();
+
+        var console = provider.GetRequiredService<TuiConsole>();
+
+        Assert.Equal(ColorMode.None, console.Options.ColorMode);
+    }
+
+    [Fact]
+    public void AddTuiConsole_ResolvesAuto_ToStandard_WhenTerminalSupportsAnsi()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<ITerminal>(new FakeTerminal { SupportsAnsi = true });
+
+        using var provider = services.AddTuiConsole().BuildServiceProvider();
+
+        var console = provider.GetRequiredService<TuiConsole>();
+
+        Assert.Equal(ColorMode.Standard, console.Options.ColorMode);
+    }
+
+    [Fact]
+    public void AddTuiConsole_ExplicitMode_IsKept()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<ITerminal>(new FakeTerminal { SupportsAnsi = false });
+
+        using var provider = services.AddTuiConsole(options => options.ColorMode = ColorMode.TrueColor)
+            .BuildServiceProvider();
+
+        var console = provider.GetRequiredService<TuiConsole>();
+
+        Assert.Equal(ColorMode.TrueColor, console.Options.ColorMode);
+    }
+
+    [Fact]
+    public void AddTuiConsole_DoesNotMutateRegisteredOptions()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<ITerminal>(new FakeTerminal { SupportsAnsi = false });
+
+        using var provider = services.AddTuiConsole().BuildServiceProvider();
+
+        _ = provider.GetRequiredService<TuiConsole>();
+
+        Assert.Equal(ColorMode.Auto, provider.GetRequiredService<IOptions<TuiOptions>>().Value.ColorMode);
     }
 
     [Fact]
