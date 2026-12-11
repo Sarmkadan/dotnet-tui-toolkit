@@ -139,4 +139,45 @@ public sealed class SystemTerminalTests
         Assert.Equal("ReadKeyAsync requires an interactive console; input is redirected.", exception.Message);
         Assert.Equal(0, polls);
     }
+
+    [Fact]
+    public void DispatchResized_ThrowingHandler_DoesNotStopLaterHandlers()
+    {
+        var laterHandlerRan = false;
+        EventHandler<TerminalResizedEventArgs> handler = (_, _) => throw new InvalidOperationException("boom");
+        handler += (_, _) => laterHandlerRan = true;
+
+        var exception = Record.Exception(() =>
+            SystemTerminal.DispatchResized(handler, this, new TerminalResizedEventArgs(100, 30)));
+
+        Assert.Null(exception);
+        Assert.True(laterHandlerRan);
+    }
+
+    [Fact]
+    public void DispatchResized_NullHandler_DoesNothing()
+    {
+        var exception = Record.Exception(() =>
+            SystemTerminal.DispatchResized(null, this, new TerminalResizedEventArgs(100, 30)));
+
+        Assert.Null(exception);
+    }
+
+    [Fact]
+    public void DispatchResized_PassesArgsToEveryHandler()
+    {
+        var args = new TerminalResizedEventArgs(120, 40);
+        var received = new List<(object? Sender, TerminalResizedEventArgs Args)>();
+        EventHandler<TerminalResizedEventArgs> handler = (sender, e) => received.Add((sender, e));
+        handler += (sender, e) => received.Add((sender, e));
+
+        SystemTerminal.DispatchResized(handler, this, args);
+
+        Assert.Equal(2, received.Count);
+        Assert.All(received, entry =>
+        {
+            Assert.Same(this, entry.Sender);
+            Assert.Same(args, entry.Args);
+        });
+    }
 }

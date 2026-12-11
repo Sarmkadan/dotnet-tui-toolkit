@@ -229,6 +229,15 @@ public sealed class SystemTerminal : ITerminal
         {
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
+                lock (_resizeLock)
+                {
+                    // A timer replaced by unsubscribe/resubscribe belongs to a stale poll loop.
+                    if (!ReferenceEquals(timer, _resizeTimer))
+                    {
+                        return;
+                    }
+                }
+
                 RaiseIfResized();
             }
         }
@@ -256,6 +265,33 @@ public sealed class SystemTerminal : ITerminal
             handler = _resized;
         }
 
-        handler?.Invoke(this, new TerminalResizedEventArgs(width, height));
+        DispatchResized(handler, this, new TerminalResizedEventArgs(width, height));
+    }
+
+    /// <summary>
+    /// Invokes each subscriber in turn. A subscriber that throws is traced and skipped so that
+    /// later subscribers still run and the polling loop keeps going.
+    /// </summary>
+    /// <param name="handler">The multicast delegate to invoke; <c>null</c> means no subscribers.</param>
+    /// <param name="sender">The value passed as the sender to every subscriber.</param>
+    /// <param name="args">The same event arguments are passed to every subscriber.</param>
+    internal static void DispatchResized(EventHandler<TerminalResizedEventArgs>? handler, object sender, TerminalResizedEventArgs args)
+    {
+        if (handler is null)
+        {
+            return;
+        }
+
+        foreach (var subscriber in handler.GetInvocationList().Cast<EventHandler<TerminalResizedEventArgs>>())
+        {
+            try
+            {
+                subscriber(sender, args);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError("A Resized subscriber threw {0}; the exception was ignored.", ex.GetType().FullName);
+            }
+        }
     }
 }
