@@ -90,10 +90,10 @@ public sealed class TuiOptions
     /// Creates options with defaults, adjusted by environment variables.
     /// </summary>
     /// <remarks>
-    /// Recognized variables: <c>NO_COLOR</c> (any value disables color; takes precedence over <c>TUI_COLOR_MODE</c>),
+    /// Recognized variables: <c>NO_COLOR</c> (a non-empty value disables color; takes precedence over <c>TUI_COLOR_MODE</c>),
     /// <c>TUI_COLOR_MODE</c> (<c>none</c>, <c>standard</c>, <c>8bit</c> or <c>truecolor</c>, case-insensitive),
     /// <c>TUI_UNICODE</c> (<c>0</c> or <c>false</c> disables Unicode), <c>TUI_WIDTH</c> (positive integer columns),
-    /// and <c>TUI_REFRESH_MS</c> (positive integer milliseconds). Invalid values are ignored and the default is kept.
+    /// and <c>TUI_REFRESH_MS</c> (positive integer milliseconds, at most 10000). Invalid values are ignored and the default is kept.
     /// </remarks>
     /// <returns>A new options instance. Call <see cref="Validate"/> before use if values may be out of range.</returns>
     public static TuiOptions FromEnvironment() => FromEnvironment(Environment.GetEnvironmentVariable);
@@ -124,7 +124,7 @@ public sealed class TuiOptions
             options.ColorMode = mode;
         }
 
-        if (getVariable("NO_COLOR") is not null)
+        if (!string.IsNullOrEmpty(getVariable("NO_COLOR")))
         {
             options.ColorMode = ColorMode.None;
         }
@@ -141,7 +141,7 @@ public sealed class TuiOptions
             options.FixedWidth = width;
         }
 
-        if (TryParsePositive(getVariable("TUI_REFRESH_MS"), out var refreshMs))
+        if (TryParsePositive(getVariable("TUI_REFRESH_MS"), out var refreshMs) && refreshMs <= MaxRefreshRate.TotalMilliseconds)
         {
             options.RefreshRate = TimeSpan.FromMilliseconds(refreshMs);
         }

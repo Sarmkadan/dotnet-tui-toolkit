@@ -115,12 +115,19 @@ public sealed class TuiOptionsValidationTests
 
     [Theory]
     [InlineData("1")]
-    [InlineData("")]
     public void FromEnvironment_NoColor_DisablesColorForAnySetValue(string value)
     {
         var options = TuiOptions.FromEnvironment(Lookup(("NO_COLOR", value)));
 
         Assert.Equal(ColorMode.None, options.ColorMode);
+    }
+
+    [Fact]
+    public void FromEnvironment_EmptyNoColor_KeepsAuto()
+    {
+        var options = TuiOptions.FromEnvironment(Lookup(("NO_COLOR", "")));
+
+        Assert.Equal(ColorMode.Auto, options.ColorMode);
     }
 
     [Fact]
@@ -187,6 +194,40 @@ public sealed class TuiOptionsValidationTests
         var options = TuiOptions.FromEnvironment(Lookup(("TUI_REFRESH_MS", value)));
 
         Assert.Equal(TimeSpan.FromMilliseconds(100), options.RefreshRate);
+    }
+
+    [Fact]
+    public void FromEnvironment_TuiRefreshMs_AboveTenSeconds_IsIgnored()
+    {
+        var options = TuiOptions.FromEnvironment(Lookup(("TUI_REFRESH_MS", "60000")));
+
+        Assert.Equal(TimeSpan.FromMilliseconds(100), options.RefreshRate);
+    }
+
+    [Fact]
+    public void FromEnvironment_TuiRefreshMs_AtTenSeconds_IsAccepted()
+    {
+        var options = TuiOptions.FromEnvironment(Lookup(("TUI_REFRESH_MS", "10000")));
+
+        Assert.Equal(TimeSpan.FromSeconds(10), options.RefreshRate);
+    }
+
+    [Theory]
+    [InlineData("NO_COLOR", "")]
+    [InlineData("NO_COLOR", "1")]
+    [InlineData("TUI_COLOR_MODE", "bogus")]
+    [InlineData("TUI_WIDTH", "99999999999")]
+    [InlineData("TUI_WIDTH", "0")]
+    [InlineData("TUI_REFRESH_MS", "60000")]
+    [InlineData("TUI_REFRESH_MS", "2147483647")]
+    [InlineData("TUI_REFRESH_MS", "-1")]
+    [InlineData("TUI_REFRESH_MS", "")]
+    [InlineData("TUI_UNICODE", "")]
+    public void FromEnvironment_Result_AlwaysValidates(string name, string value)
+    {
+        var options = TuiOptions.FromEnvironment(Lookup((name, value)));
+
+        options.Validate();
     }
 
     [Fact]
