@@ -90,6 +90,52 @@ public sealed class LiveDisplayTests
         Assert.Contains(terminal.Segments, segment => segment.Text == new string(' ', Width));
     }
 
+    [Fact]
+    public async Task Interactive_FrameTallerThanTerminal_WritesAtMostHeightRows()
+    {
+        var terminal = new FakeTerminal { IsInteractive = true, Height = 5 };
+        var console = new TuiConsole(terminal, SlowOptions());
+        var live = await console.LiveAsync(new Frame("1", "2", "3", "4", "5", "6", "7", "8", "9", "10"));
+
+        var frame = Text(terminal);
+        await live.StopAsync();
+
+        Assert.True(frame.Count(c => c == '\n') <= 5);
+        Assert.Contains("...", frame);
+    }
+
+    [Fact]
+    public async Task Interactive_StartRowNearBottom_IsShiftedUp()
+    {
+        var terminal = new FakeTerminal { IsInteractive = true, Height = 10, CursorRow = 8 };
+        var console = new TuiConsole(terminal, SlowOptions());
+        var live = await console.LiveAsync(new Frame("a", "b", "c", "d"));
+
+        var lastRow = terminal.CursorMoves[^1].Row;
+        await live.StopAsync();
+
+        Assert.Equal(6, lastRow);
+    }
+
+    [Fact]
+    public async Task Interactive_LineWiderThanWidth_IsTruncated()
+    {
+        var terminal = new FakeTerminal { IsInteractive = true };
+        var console = new TuiConsole(terminal, SlowOptions());
+        var live = await console.LiveAsync(new WideLine());
+
+        var lines = Text(terminal).Split('\n');
+        await live.StopAsync();
+
+        Assert.All(lines, line => Assert.True(line.Length <= Width));
+    }
+
+    private static TuiOptions SlowOptions() => new()
+    {
+        RefreshRate = TimeSpan.FromSeconds(5),
+        FixedWidth = Width,
+    };
+
     private static TuiOptions FastOptions() => new()
     {
         RefreshRate = TimeSpan.FromMilliseconds(10),
@@ -97,6 +143,16 @@ public sealed class LiveDisplayTests
     };
 
     private static string Text(FakeTerminal terminal) => string.Concat(terminal.Segments.Select(s => s.Text));
+
+    private sealed class WideLine : IRenderable
+    {
+        public Measurement Measure(int maxWidth) => new(0, maxWidth);
+
+        public IEnumerable<Segment> Render(int width)
+        {
+            yield return new Segment(new string('x', 20));
+        }
+    }
 
     private sealed class Frame(params string[] lines) : IRenderable
     {

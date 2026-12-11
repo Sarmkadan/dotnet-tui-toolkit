@@ -6,8 +6,9 @@ namespace DotnetTuiToolkit;
 /// output stays readable in logs.
 /// </summary>
 /// <remarks>
-/// The region is anchored to the row the cursor was on when the display was created. Rendered lines must fit
-/// within the width, and the region must not scroll the terminal, because scrolling moves the anchor row.
+/// The region is anchored to the row the cursor was on when the display was created. Lines wider than the width
+/// are cut, and a frame taller than the space below the anchor is scrolled into place or truncated so the
+/// anchor stays valid.
 /// </remarks>
 internal sealed class LiveDisplay : ILiveDisplay
 {
@@ -16,7 +17,7 @@ internal sealed class LiveDisplay : ILiveDisplay
     private readonly object _gate = new();
     private readonly CancellationTokenSource _cancellation;
     private readonly Task _loop;
-    private readonly int _startRow;
+    private int _startRow;
     private volatile IRenderable _content;
     private volatile bool _dirty = true;
     private int _stopped;
@@ -160,13 +161,38 @@ internal sealed class LiveDisplay : ILiveDisplay
 
     private void DrawInPlace(List<List<Segment>> lines, int width)
     {
+        var height = _terminal.Height;
+
+        if (lines.Count > Math.Max(1, height - _startRow) && _startRow > 0)
+        {
+            // Scroll once from the bottom row so the frame ends at the bottom and the anchor moves up with it.
+            var newStartRow = Math.Max(0, height - lines.Count);
+            var scrollBy = _startRow - newStartRow;
+
+            if (scrollBy > 0)
+            {
+                _terminal.SetCursorPosition(0, height - 1);
+                _terminal.Write(Enumerable.Repeat(Segment.LineBreak, scrollBy));
+                _startRow = newStartRow;
+            }
+        }
+
+        if (lines.Count > height)
+        {
+            // Keep what fits above the marker row. The caller's list is trimmed so the line count stays accurate.
+            var keep = Math.Max(1, height - 1);
+
+            lines.RemoveRange(keep, lines.Count - keep);
+            lines[keep - 1] = [new Segment("...", _options.DefaultStyle)];
+        }
+
         // Redraw over the previous frame's rows and blank any rows it used beyond the new frame.
         var rows = Math.Max(lines.Count, _lineCount);
         var frame = new List<Segment>();
 
         for (var i = 0; i < rows; i++)
         {
-            var line = i < lines.Count ? lines[i] : [];
+            var line = i < lines.Count ? FitToWidth(lines[i], width) : [];
             var used = line.Sum(segment => segment.Text.Length);
 
             frame.AddRange(line);
@@ -176,7 +202,11 @@ internal sealed class LiveDisplay : ILiveDisplay
                 frame.Add(new Segment(new string(' ', width - used), _options.DefaultStyle));
             }
 
-            frame.Add(Segment.LineBreak);
+            // A break on the last terminal row would scroll the terminal and move the anchor, so skip it there.
+            if (_startRow + i + 1 < height)
+            {
+                frame.Add(Segment.LineBreak);
+            }
         }
 
         _terminal.SetCursorPosition(0, _startRow);
@@ -187,6 +217,27 @@ internal sealed class LiveDisplay : ILiveDisplay
         {
             _terminal.SetCursorPosition(0, _startRow + lines.Count);
         }
+    }
+
+    private static List<Segment> FitToWidth(List<Segment> line, int width)
+    {
+        var fitted = new List<Segment>();
+        var remaining = width;
+
+        foreach (var segment in line)
+        {
+            if (remaining <= 0)
+            {
+                break;
+            }
+
+            var text = segment.Text.Length > remaining ? segment.Text[..remaining] : segment.Text;
+
+            fitted.Add(new Segment(text, segment.Style));
+            remaining -= text.Length;
+        }
+
+        return fitted;
     }
 
     private void DrawAppended(List<List<Segment>> lines)
