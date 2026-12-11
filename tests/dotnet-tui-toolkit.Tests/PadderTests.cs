@@ -58,6 +58,33 @@ public sealed class PadderTests
     }
 
     [Fact]
+    public void ShortContent_InnerFiller_CarriesFillStyle()
+    {
+        var fill = new Style(Background: ConsoleColor.Blue);
+        var padder = new Padder(new StubRenderable("ok"), Padding.Uniform(1)) { Fill = fill };
+
+        var segments = padder.Render(10).ToList();
+        var lines = Lines(padder, 10);
+
+        Assert.All(
+            segments.Where(segment => !segment.IsLineBreak && segment.Text != "ok"),
+            segment => Assert.Equal(fill, segment.Style));
+        Assert.All(lines, line => Assert.Equal(10, line.Length));
+    }
+
+    [Fact]
+    public void NullFill_InnerFiller_IsUnstyled()
+    {
+        var padder = new Padder(new StubRenderable("ok"), Padding.Uniform(1));
+
+        var segments = padder.Render(10).ToList();
+
+        Assert.All(
+            segments.Where(segment => !segment.IsLineBreak && segment.Text != "ok"),
+            segment => Assert.Null(segment.Style));
+    }
+
+    [Fact]
     public void ContentWiderThanInner_IsPassedReducedWidth()
     {
         var content = new StubRenderable("hi");

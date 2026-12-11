@@ -163,7 +163,7 @@ public sealed class Padder : IRenderable
         var line = new List<Segment>();
         AddRun(line, new string(' ', _padding.Left), Fill);
         line.AddRange(content);
-        AddRun(line, new string(' ', Math.Max(0, innerWidth - contentWidth)), null);
+        AddRun(line, new string(' ', Math.Max(0, innerWidth - contentWidth)), Fill);
         AddRun(line, new string(' ', _padding.Right), Fill);
         return line;
     }
