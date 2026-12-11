@@ -157,6 +157,54 @@ public sealed class TuiConsoleWriteTests
         Assert.Equal(style, terminal.Segments[2].Style);
     }
 
+    [Fact]
+    public void Write_ColorModeNone_EmitsSegmentsWithoutStyle()
+    {
+        var terminal = new FakeTerminal();
+        var console = new TuiConsole(terminal, new TuiOptions
+        {
+            ColorMode = ColorMode.None,
+            DefaultStyle = new Style(ConsoleColor.Red),
+        });
+
+        console.Write(new Text("hi", new Style(ConsoleColor.Green)));
+
+        Assert.All(terminal.Segments, s => Assert.Null(s.Style));
+    }
+
+    [Fact]
+    public void WriteLine_ColorModeNone_EmitsSegmentsWithoutStyle()
+    {
+        var terminal = new FakeTerminal();
+        var console = new TuiConsole(terminal, new TuiOptions
+        {
+            ColorMode = ColorMode.None,
+            DefaultStyle = new Style(ConsoleColor.Red),
+        });
+
+        console.WriteLine("a\nb", new Style(ConsoleColor.Yellow, Decoration: Decoration.Bold));
+
+        Assert.All(terminal.Segments, s => Assert.Null(s.Style));
+        Assert.Equal(["a", "\n", "b", "\n"], terminal.Segments.Select(s => s.Text));
+    }
+
+    [Fact]
+    public void Write_ColorModeStandard_StillCombinesDefaultStyle()
+    {
+        var defaultStyle = new Style(ConsoleColor.DarkGreen, Decoration: Decoration.Underline);
+        var terminal = new FakeTerminal();
+        var console = new TuiConsole(terminal, new TuiOptions
+        {
+            ColorMode = ColorMode.Standard,
+            DefaultStyle = defaultStyle,
+        });
+        var renderable = new StubRenderable(_ => [new Segment("plain")]);
+
+        console.Write(renderable);
+
+        Assert.Equal(defaultStyle, terminal.Segments[0].Style);
+    }
+
     /// <summary>
     /// Renderable that produces segments from a delegate and remembers the width it was asked to render at.
     /// </summary>

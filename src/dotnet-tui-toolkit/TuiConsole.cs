@@ -70,7 +70,7 @@ public sealed class TuiConsole
         {
             segments.Add(segment.IsLineBreak
                 ? segment
-                : new Segment(segment.Text, _options.DefaultStyle.Combine(segment.Style ?? Style.Plain)));
+                : new Segment(segment.Text, EffectiveStyle(_options.DefaultStyle.Combine(segment.Style ?? Style.Plain))));
         }
 
         segments.Add(Segment.LineBreak);
@@ -98,7 +98,7 @@ public sealed class TuiConsole
             }
         }
 
-        var effectiveStyle = style ?? _options.DefaultStyle;
+        var effectiveStyle = EffectiveStyle(style ?? _options.DefaultStyle);
         var lines = TextSanitizer.Sanitize(text).Split('\n');
         var segments = new List<Segment>(lines.Length * 2);
 
@@ -115,6 +115,11 @@ public sealed class TuiConsole
         segments.Add(Segment.LineBreak);
         _terminal.Write(segments);
     }
+
+    /// <summary>
+    /// Drops the style when colors are disabled, so the terminal never receives styled segments in <see cref="ColorMode.None"/>.
+    /// </summary>
+    private Style? EffectiveStyle(Style? style) => _options.ColorMode == ColorMode.None ? null : style;
 
     /// <summary>
     /// Starts a live region that redraws <paramref name="initial"/> in place until disposed.
