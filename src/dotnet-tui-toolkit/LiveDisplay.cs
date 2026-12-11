@@ -78,11 +78,15 @@ internal sealed class LiveDisplay : ILiveDisplay
 
     /// <inheritdoc />
     /// <remarks>
-    /// The final frame and the cursor restore always run, even when <paramref name="cancellationToken"/> is already
-    /// cancelled, so the terminal is never left with a hidden cursor.
+    /// If <paramref name="cancellationToken"/> is already cancelled, the call throws without stopping and the display
+    /// stays usable. Once stopping has begun, the final frame and the cursor restore always run, even if the wait for
+    /// the refresh loop is cancelled, so the terminal is never left with a hidden cursor. On a redirected stream the
+    /// final frame is written only when content changed since the last draw.
     /// </remarks>
     public async Task StopAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (Interlocked.Exchange(ref _stopped, 1) == 1)
         {
             return;
@@ -92,11 +96,14 @@ internal sealed class LiveDisplay : ILiveDisplay
 
         try
         {
-            await _loop.ConfigureAwait(false);
+            await _loop.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            Redraw();
+            if (_dirty || _terminal.IsInteractive)
+            {
+                Redraw();
+            }
 
             lock (_gate)
             {

@@ -59,6 +59,54 @@ public sealed class LiveDisplayTests
     }
 
     [Fact]
+    public async Task NonInteractive_DisposeWithoutUpdate_WritesFrameOnce()
+    {
+        var terminal = new FakeTerminal { IsInteractive = false };
+        var console = new TuiConsole(terminal, FastOptions());
+        var live = await console.LiveAsync(new Frame("bar"));
+
+        await live.DisposeAsync();
+
+        Assert.Equal("bar\n", Text(terminal));
+    }
+
+    [Fact]
+    public async Task NonInteractive_UpdateThenDispose_WritesInitialAndFinalFrames()
+    {
+        var terminal = new FakeTerminal { IsInteractive = false };
+        var console = new TuiConsole(terminal, FastOptions());
+        var live = await console.LiveAsync(new Frame("a"));
+
+        live.Update(new Frame("b"));
+        await live.DisposeAsync();
+
+        Assert.Equal("a\nb\n", Text(terminal));
+    }
+
+    [Fact]
+    public async Task StopAsync_WithCancelledToken_Throws_AndKeepsDisplayRunnable()
+    {
+        var terminal = new FakeTerminal { IsInteractive = true };
+        var console = new TuiConsole(terminal, SlowOptions());
+        var live = await console.LiveAsync(new Frame("first"));
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => live.StopAsync(cancellation.Token));
+
+        Assert.Equal([false], terminal.CursorVisibility);
+
+        live.Update(new Frame("second"));
+        await live.RefreshAsync();
+
+        Assert.Contains("second", Text(terminal));
+
+        await live.StopAsync();
+
+        Assert.Equal([false, true], terminal.CursorVisibility);
+    }
+
+    [Fact]
     public async Task NonInteractive_NeverCallsSetCursorPosition()
     {
         var terminal = new FakeTerminal { IsInteractive = false };
