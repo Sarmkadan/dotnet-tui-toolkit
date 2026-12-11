@@ -97,6 +97,38 @@ public sealed class ColumnsTests
     }
 
     [Fact]
+    public void MinimumsDoNotFit_RemainderIsDistributed_LineFillsWidth()
+    {
+        var children = new[]
+        {
+            new StubRenderable("aaaaaaaaaa") { Minimum = 10 },
+            new StubRenderable("aaaaaaaaaa") { Minimum = 10 },
+            new StubRenderable("aaaaaaaaaa") { Minimum = 10 },
+        };
+
+        _ = Lines(new Columns(children) { Gap = 1 }, 21);
+
+        Assert.Equal([7, 6, 6], children.Select(child => child.RenderedWidths.Single()));
+        Assert.Equal(21, children.Sum(child => child.RenderedWidths.Single()) + 2);
+    }
+
+    [Fact]
+    public void MinimumsDoNotFit_WithRatios_LineFillsWidth()
+    {
+        var children = new[]
+        {
+            new StubRenderable("aaaaaaaaaa") { Minimum = 10 },
+            new StubRenderable("aaaaaaaaaa") { Minimum = 10 },
+            new StubRenderable("aaaaaaaaaa") { Minimum = 10 },
+        };
+
+        _ = Lines(new Columns(children) { Gap = 1, Ratios = [1, 2, 1] }, 21);
+
+        Assert.Equal([4, 9, 6], children.Select(child => child.RenderedWidths.Single()));
+        Assert.Equal(21, children.Sum(child => child.RenderedWidths.Single()) + 2);
+    }
+
+    [Fact]
     public void NonExpanding_UsesPreferredWidths()
     {
         var left = new StubRenderable("ab");

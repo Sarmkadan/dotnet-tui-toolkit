@@ -6,7 +6,7 @@ namespace DotnetTuiToolkit;
 /// <remarks>
 /// Columns are immutable: configuration is set through init-only properties. The width left after the gaps is divided
 /// among the children by <see cref="Ratios"/>, or equally when it is <see langword="null"/>. Each child receives at least
-/// its minimum width when the minimums fit; otherwise every child receives an equal share of the width. Each child's
+/// its minimum width when the minimums fit; otherwise the width is divided by the same weights without minimums. Each child's
 /// lines are padded with spaces to its column width, so every rendered line has the same length.
 /// </remarks>
 public sealed class Columns : IRenderable
@@ -126,7 +126,7 @@ public sealed class Columns : IRenderable
 
         if (minimums.Sum() > available)
         {
-            return Enumerable.Repeat(available / count, count).ToArray();
+            return Share(available, weights, proportional: Ratios is not null);
         }
 
         var widths = new int[count];
