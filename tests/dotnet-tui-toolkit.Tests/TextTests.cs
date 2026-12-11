@@ -25,6 +25,61 @@ public sealed class TextTests
     }
 
     [Fact]
+    public void Wrap_LineThatFits_IsKeptVerbatim()
+    {
+        var text = new Text("  a  b");
+
+        var lines = Lines(text, 20);
+
+        Assert.Equal(["  a  b" + new string(' ', 14)], lines);
+    }
+
+    [Fact]
+    public void Wrap_LeadingIndent_IsKeptOnFirstWrappedLine()
+    {
+        var text = new Text("    alpha beta gamma");
+
+        var lines = Lines(text, 12);
+
+        Assert.Equal(["    alpha   ", "beta gamma  "], lines);
+    }
+
+    [Fact]
+    public void Wrap_TabExpandedIndent_IsKept()
+    {
+        var text = new Text("\tx");
+
+        var lines = Lines(text, 10);
+
+        Assert.Equal(["    x" + new string(' ', 5)], lines);
+    }
+
+    [Fact]
+    public void Wrap_NoLineExceedsWidth_AndNonSpaceCharactersPreserved()
+    {
+        var random = new Random(20261211);
+
+        for (var iteration = 0; iteration < 200; iteration++)
+        {
+            var chars = new char[random.Next(0, 60)];
+            for (var i = 0; i < chars.Length; i++)
+            {
+                chars[i] = random.Next(4) == 0 ? ' ' : (char)('a' + random.Next(3));
+            }
+
+            var input = new string(chars);
+            var width = random.Next(1, 31);
+
+            var lines = Lines(new Text(input), width);
+
+            Assert.All(lines, line => Assert.Equal(width, line.Length));
+            Assert.Equal(NonSpace(input), NonSpace(string.Concat(lines)));
+        }
+    }
+
+    private static string NonSpace(string value) => new(value.Where(c => c != ' ').ToArray());
+
+    [Fact]
     public void Truncate_CutsLineToWidth()
     {
         var text = new Text("hello world") { Overflow = TextOverflow.Truncate };

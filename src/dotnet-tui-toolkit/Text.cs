@@ -90,11 +90,45 @@ public sealed class Text : IRenderable
 
     private IEnumerable<string> WrapLine(string line, int width)
     {
-        var current = new StringBuilder();
-        foreach (var word in line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        if (line.Length <= width)
         {
-            if (word.Length > width)
+            yield return line;
+            yield break;
+        }
+
+        var current = new StringBuilder();
+        var spaces = 0;
+        var index = 0;
+        while (index < line.Length)
+        {
+            if (line[index] == ' ')
             {
+                spaces++;
+                index++;
+                continue;
+            }
+
+            var end = line.IndexOf(' ', index);
+            if (end < 0)
+            {
+                end = line.Length;
+            }
+
+            var word = line[index..end];
+            index = end;
+
+            if (current.Length + spaces + word.Length <= width)
+            {
+                current.Append(' ', spaces).Append(word);
+            }
+            else
+            {
+                // Wrap point: the gap before the word is dropped, except a leading indent stays on the first line.
+                if (current.Length == 0)
+                {
+                    current.Append(' ', Math.Min(spaces, width));
+                }
+
                 if (current.Length > 0)
                 {
                     yield return current.ToString();
@@ -110,21 +144,11 @@ public sealed class Text : IRenderable
 
                 current.Append(rest);
             }
-            else if (current.Length == 0)
-            {
-                current.Append(word);
-            }
-            else if (current.Length + 1 + word.Length <= width)
-            {
-                current.Append(' ').Append(word);
-            }
-            else
-            {
-                yield return current.ToString();
-                current.Clear().Append(word);
-            }
+
+            spaces = 0;
         }
 
+        current.Append(' ', Math.Min(spaces, width - current.Length));
         yield return current.ToString();
     }
 
