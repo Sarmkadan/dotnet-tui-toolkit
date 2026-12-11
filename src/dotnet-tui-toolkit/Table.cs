@@ -5,8 +5,9 @@ namespace DotnetTuiToolkit;
 /// </summary>
 /// <remarks>
 /// Tables are immutable: <see cref="AddColumn(TableColumn)"/>, <see cref="AddColumn(string)"/> and <see cref="AddRow"/>
-/// return new instances. When the natural width does not fit, the widest column is narrowed one character at a time
-/// (never below 3 columns) and its cells are truncated with an ellipsis, so every rendered line has the same length.
+/// return new instances. When the natural width does not fit, the widest auto-sized column is narrowed one character at a time
+/// (never below 3 columns) and its cells are truncated with an ellipsis; columns with an explicit width are narrowed only
+/// after every auto-sized column has reached that minimum. Every rendered line has the same length.
 /// </remarks>
 public sealed class Table : IRenderable
 {
@@ -182,6 +183,16 @@ public sealed class Table : IRenderable
     {
         var widths = NaturalWidths();
         var budget = width - ChromeWidth;
+
+        // Auto-sized columns give up space first so that explicit TableColumn.Width values are kept as long as possible.
+        ShrinkToBudget(widths, budget, index => Columns[index].Width is null);
+        ShrinkToBudget(widths, budget, index => Columns[index].Width is not null);
+
+        return widths;
+    }
+
+    private void ShrinkToBudget(int[] widths, int budget, Func<int, bool> eligible)
+    {
         var total = widths.Sum();
 
         while (total > budget)
@@ -189,7 +200,7 @@ public sealed class Table : IRenderable
             var widest = -1;
             for (var i = 0; i < widths.Length; i++)
             {
-                if (widths[i] > MinColumnWidth && (widest < 0 || widths[i] > widths[widest]))
+                if (eligible(i) && widths[i] > MinColumnWidth && (widest < 0 || widths[i] > widths[widest]))
                 {
                     widest = i;
                 }
@@ -203,8 +214,6 @@ public sealed class Table : IRenderable
             widths[widest]--;
             total--;
         }
-
-        return widths;
     }
 
     private IReadOnlyList<Segment> TopBorder(int[] widths, Glyphs glyphs)

@@ -134,6 +134,65 @@ public sealed class TableTests
         Assert.Equal(new Measurement(Min: 13, Preferred: 14), measurement);
     }
 
+    [Fact]
+    public void NoFixedColumns_BehaviourUnchanged()
+    {
+        var table = new Table()
+            .AddColumn("Name")
+            .AddColumn("Description")
+            .AddRow("alpha", "the quick brown fox");
+
+        var lines = Lines(table, 20);
+
+        Assert.Equal(
+            [
+                "┌───────┬──────────┐",
+                "│ Name  │ Descrip… │",
+                "├───────┼──────────┤",
+                "│ alpha │ the qui… │",
+                "└───────┴──────────┘",
+            ],
+            lines);
+    }
+
+    [Fact]
+    public void FixedWidthColumn_IsKept_WhileAutoColumnsCanShrink()
+    {
+        var table = new Table { UseUnicode = false }
+            .AddColumn(new TableColumn("ID", Width: 10))
+            .AddColumn("Name")
+            .AddRow("0123456789", "a fairly long name value");
+
+        var lines = Lines(table, 30);
+
+        Assert.Contains("| 0123456789 |", lines[3]);
+        Assert.Contains("~", lines[3]);
+        Assert.All(lines, line => Assert.Equal(lines[0].Length, line.Length));
+    }
+
+    [Fact]
+    public void FixedWidthColumn_Shrinks_WhenAutoColumnsAtMinimum()
+    {
+        var table = new Table { UseUnicode = false }
+            .AddColumn(new TableColumn("ID", Width: 10))
+            .AddColumn("Name")
+            .AddRow("0123456789", "a fairly long name value");
+
+        var lines = Lines(table, 15);
+
+        Assert.Equal(
+            [
+                "+-------+-----+",
+                "| ID    | Na~ |",
+                "+-------+-----+",
+                "| 0123~ | a ~ |",
+                "+-------+-----+",
+            ],
+            lines);
+        Assert.All(lines, line => Assert.Equal(lines[0].Length, line.Length));
+        Assert.All(lines, line => Assert.True(line.Length <= 15));
+    }
+
     private static string[] Lines(Table table, int width) =>
         AnsiWriter.Render(table.Render(width), ColorMode.None, "\n").Split('\n');
 }
