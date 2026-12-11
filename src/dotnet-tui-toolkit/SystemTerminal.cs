@@ -63,7 +63,11 @@ public sealed class SystemTerminal : ITerminal
 
     /// <inheritdoc />
     public Task<ConsoleKeyInfo> ReadKeyAsync(CancellationToken cancellationToken = default) =>
-        Task.Run(() => Console.ReadKey(intercept: true), cancellationToken);
+        ReadKeyCoreAsync(
+            () => Console.KeyAvailable,
+            () => Console.ReadKey(intercept: true),
+            () => Console.IsInputRedirected,
+            cancellationToken);
 
     /// <inheritdoc />
     /// <remarks>
@@ -125,6 +129,37 @@ public sealed class SystemTerminal : ITerminal
         }
 
         return OperatingSystem.IsWindowsVersionAtLeast(10);
+    }
+
+    /// <summary>
+    /// Waits until a key is available, then reads it without blocking a thread.
+    /// </summary>
+    /// <param name="keyAvailable">Reports whether a key can be read without blocking.</param>
+    /// <param name="readKey">Reads the next key; called only after <paramref name="keyAvailable"/> returned <see langword="true"/>.</param>
+    /// <param name="inputRedirected">Reports whether standard input is redirected, in which case no key can be read.</param>
+    /// <param name="cancellationToken">Cancels the wait; checked before the first poll and between polls.</param>
+    /// <returns>The key read from the console.</returns>
+    /// <exception cref="OperationCanceledException">The token was cancelled before a key arrived.</exception>
+    /// <exception cref="InvalidOperationException">Standard input is redirected.</exception>
+    internal static async Task<ConsoleKeyInfo> ReadKeyCoreAsync(
+        Func<bool> keyAvailable,
+        Func<ConsoleKeyInfo> readKey,
+        Func<bool> inputRedirected,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (inputRedirected())
+        {
+            throw new InvalidOperationException("ReadKeyAsync requires an interactive console; input is redirected.");
+        }
+
+        while (!keyAvailable())
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(15), cancellationToken).ConfigureAwait(false);
+        }
+
+        return readKey();
     }
 
     private static int ReadWindowSize(Func<int> read, int fallback)

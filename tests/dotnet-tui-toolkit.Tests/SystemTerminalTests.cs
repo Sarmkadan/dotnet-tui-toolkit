@@ -73,4 +73,70 @@ public sealed class SystemTerminalTests
         Assert.Contains("hello", captured.ToString());
         Assert.Contains("world", captured.ToString());
     }
+
+    [Fact]
+    public async Task ReadKeyCore_ReturnsKey_WhenAvailableAfterSomePolls()
+    {
+        var key = new ConsoleKeyInfo('a', ConsoleKey.A, false, false, false);
+        var polls = 0;
+
+        var result = await SystemTerminal.ReadKeyCoreAsync(
+            () => ++polls >= 3,
+            () => key,
+            () => false,
+            CancellationToken.None);
+
+        Assert.Equal(key, result);
+        Assert.Equal(3, polls);
+    }
+
+    [Fact]
+    public async Task ReadKeyCore_CancelledWhileWaiting_ThrowsOperationCanceled()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+
+        var task = SystemTerminal.ReadKeyCoreAsync(
+            () => false,
+            () => throw new InvalidOperationException("should not read"),
+            () => false,
+            cts.Token);
+
+        var completed = await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(1)));
+
+        Assert.Same(task, completed);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+    }
+
+    [Fact]
+    public async Task ReadKeyCore_AlreadyCancelled_ThrowsWithoutPolling()
+    {
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        var polls = 0;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            SystemTerminal.ReadKeyCoreAsync(
+                () => { polls++; return true; },
+                () => throw new InvalidOperationException("should not read"),
+                () => false,
+                cts.Token));
+
+        Assert.Equal(0, polls);
+    }
+
+    [Fact]
+    public async Task ReadKeyCore_RedirectedInput_ThrowsInvalidOperation()
+    {
+        var polls = 0;
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            SystemTerminal.ReadKeyCoreAsync(
+                () => { polls++; return true; },
+                () => throw new InvalidOperationException("should not read"),
+                () => true,
+                CancellationToken.None));
+
+        Assert.Equal("ReadKeyAsync requires an interactive console; input is redirected.", exception.Message);
+        Assert.Equal(0, polls);
+    }
 }
